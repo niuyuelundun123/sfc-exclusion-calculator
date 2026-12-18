@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>胜负彩排除计算器（分享版）</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#edf2ee; --surface:#ffffff; --surface2:#f4f8f5; --ink:#14211a; --muted:#5c6f64;
+    --line:#d7e2da; --accent:#087a4c; --accent-ink:#ffffff; --accent-soft:#e2f3e9;
+    --amber:#9a6200; --amber-soft:#fdf0d3; --red:#b42318; --red-soft:#fdecea;
+    --blue:#175cd3; --blue-soft:#e8f0fe; --input:#ffffff; --shadow:0 1px 3px rgba(20,40,28,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1511; --surface:#16211b; --surface2:#1b2921; --ink:#e8f2ec; --muted:#9db4a7;
+      --line:#2b3d33; --accent:#2fbf82; --accent-ink:#062417; --accent-soft:#143527;
+      --amber:#f2c14e; --amber-soft:#3a2f10; --red:#ff8a7a; --red-soft:#3d1a15;
+      --blue:#84adff; --blue-soft:#16294d; --input:#101a14; --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  .wrap{max-width:1300px;margin:0 auto;padding:20px 16px 48px}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{min-height:40px;cursor:pointer}
+  .intro{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin:4px 0 16px}
+  .intro h1{font-size:clamp(22px,4vw,32px);line-height:1.2;margin:0 0 6px;letter-spacing:.01em}
+  .intro p{margin:0;color:var(--muted);font-size:15px;line-height:1.6;max-width:640px}
+  .intro p b{color:var(--ink)}
+  .legend{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);
+    border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted)}
+  .chip b{color:var(--ink)}
+  .chip.main{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .sum-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .sum-card .k{font-size:13px;color:var(--muted);margin-bottom:6px}
+  .sum-card .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+  .sum-card .s{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5;font-variant-numeric:tabular-nums}
+  .sum-card.hero{background:var(--accent-soft);border-color:var(--accent)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px}
+  .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .toolbar .spacer{flex:1}
+  .copy-line{flex-basis:100%;display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+  .copy-text{flex:1;min-width:220px;background:var(--surface2);border:1px dashed var(--line);border-radius:10px;
+    padding:10px 12px;font-size:14px;font-variant-numeric:tabular-nums;word-break:break-all;line-height:1.5;color:var(--muted)}
+  .copy-text.has{color:var(--ink);font-weight:600}
+
+  .import-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .import-panel[hidden]{display:none}
+  .import-panel h2{font-size:16px;margin:0 0 6px}
+  .import-panel p{margin:0 0 10px;color:var(--muted);font-size:14px;line-height:1.6}
+  .import-panel code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+  textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;background:var(--input);
+    padding:12px;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums;resize:vertical}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  .import-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .import-msg{font-size:14px;color:var(--muted)}
+  .import-msg.err{color:var(--red)}
+  .import-sep{border:none;border-top:1px solid var(--line);margin:18px 0 14px}
+  .import-panel textarea.small{min-height:110px}
+
+  .head-row,.match{display:grid;grid-template-columns:138px 1.12fr 1.02fr .98fr .92fr .94fr 34px;gap:10px;align-items:start}
+  .head-row{padding:8px 16px;color:var(--muted);font-size:13px;font-weight:600}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .match{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .match.diverge{border-color:var(--red);background:linear-gradient(0deg,var(--red-soft),var(--red-soft)),var(--surface);background-blend-mode:multiply}
+  @media (prefers-color-scheme: dark){.match.diverge{background:var(--surface);box-shadow:inset 0 0 0 1px var(--red)}}
+  .no{font-size:13px;color:var(--muted);font-weight:700;margin-bottom:6px;font-variant-numeric:tabular-nums}
+  .name-input{width:100%;min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--input);padding:8px 10px;font-size:14px}
+  .odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .odds label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600;text-align:center}
+  .odds input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--input);
+    padding:8px 4px;font-size:17px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .odds input.bad{border-color:var(--red)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+  .hint.err{color:var(--red)}
+  .probs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+  .prob{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:7px 2px 6px}
+  .prob .pl{font-size:12px;color:var(--muted);font-weight:600}
+  .prob .pv{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .prob.fav{border-color:var(--accent);background:var(--accent-soft)}
+  .meta{font-size:13px;color:var(--muted);margin-top:7px;line-height:1.6;font-variant-numeric:tabular-nums}
+  .meta b{color:var(--ink)}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;line-height:1.5}
+  .tag.flip{background:var(--amber-soft);color:var(--amber)}
+  .tag.low{background:var(--amber);color:#fff}
+  .tag.drawband{background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber)}
+  .tag.firstexcl{background:var(--red-soft);color:var(--red);border:1px solid var(--red)}
+  @media (prefers-color-scheme: dark){.tag.low{color:#2a1d02}}
+  .match.lowconf{border-color:var(--amber)}
+  .match.diverge.lowconf{border-color:var(--red)}
+  .tag.band{background:var(--blue-soft);color:var(--blue)}
+  .tag.div{background:var(--red);color:#fff}
+  @media (prefers-color-scheme: dark){.tag.div{color:#2a0d08}}
+  .s15{background:var(--accent-soft);border:1px solid var(--accent);border-radius:11px;padding:10px 12px}
+  .s15 .lab{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.02em}
+  .s15 .big{font-size:19px;font-weight:800;margin:3px 0 2px;font-variant-numeric:tabular-nums}
+  .s15 .sub{font-size:13px;color:var(--muted);line-height:1.55;font-variant-numeric:tabular-nums}
+  .single{background:var(--blue-soft);border:1px solid var(--blue);border-radius:11px;padding:10px 12px}
+  .single .lab{font-size:12px;font-weight:700;color:var(--blue);letter-spacing:.02em}
+  .single .big{font-size:19px;font-weight:800;margin:3px 0 2px;font-variant-numeric:tabular-nums}
+  .single .sub{font-size:13px;color:var(--muted);line-height:1.55;font-variant-numeric:tabular-nums}
+  .single .sub b{color:var(--ink)}
+  .others{font-size:14px;line-height:1.9;font-variant-numeric:tabular-nums}
+  .others .lab{color:var(--muted);font-weight:600;display:inline-block;min-width:52px}
+  .others .diff{color:var(--red);font-weight:700}
+  .result-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .result-row label{font-size:13px;color:var(--muted);font-weight:600}
+  select{min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--input);padding:6px 8px;font-size:14px;font-weight:600}
+  .judge{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .judge .ok{color:var(--accent)} .judge .no2{color:var(--red)}
+  .del{width:34px;height:40px;border:1px solid transparent;background:transparent;border-radius:9px;color:var(--muted);font-size:18px;line-height:1}
+  .del:hover{color:var(--red);border-color:var(--line);background:var(--surface)}
+  .empty{color:var(--muted);font-size:14px;padding:10px 2px;line-height:1.6}
+
+  .guide{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:22px;box-shadow:var(--shadow)}
+  .guide h2{font-size:19px;margin:0 0 14px}
+  .guide h3{font-size:15px;margin:18px 0 6px}
+  .guide h3:first-of-type{margin-top:0}
+  .guide p,.guide li{font-size:14.5px;line-height:1.75;color:var(--ink)}
+  .guide p{margin:0 0 8px}
+  .guide ul{margin:4px 0 8px;padding-left:20px}
+  .guide .muted{color:var(--muted)}
+  .formula{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+    font-size:14.5px;line-height:1.8;font-variant-numeric:tabular-nums;margin:8px 0}
+  .disclaimer{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.7}
+
+  @media (max-width:900px){
+    .summary{grid-template-columns:repeat(2,1fr)}
+    .head-row{display:none}
+    .match{grid-template-columns:1fr 34px;gap:10px}
+    .match .cell-name{grid-column:1}
+    .match .del{grid-column:2;grid-row:1}
+    .match .cell-odds,.match .cell-prob,.match .cell-s15,.match .cell-single,.match .cell-others{grid-column:1 / -1}
+    .odds input{font-size:18px}
+  }
+  @media (max-width:420px){
+    .wrap{padding:14px 10px 40px}
+    .summary{gap:8px}
+    .sum-card{padding:12px}
+    .sum-card .v{font-size:17px}
+    .match{padding:12px}
+  }
+  @media print{
+    body{background:#fff}
+    .toolbar,.import-panel,.del{display:none!important}
+    .match,.sum-card,.guide{box-shadow:none;break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <h1>填赔率，自动判别排除方向</h1>
+      <p>每场填<b>主胜 / 平局 / 客胜</b>三个欧赔，其余全自动：去水概率、三个方案各自排除哪个方向、<b>低置信标记</b>，以及两段式<b>最终单选</b>（先排除一项，再在保留两项里取更高者；填了实力概率则按实力取）。<b>3=主胜，1=平局，0=客胜</b>。</p>
+    </div>
+    <div class="legend" aria-label="方案说明">
+      <span class="chip main"><b>S15 主方案</b> 平局×1.10 后排最低</span>
+      <span class="chip"><b>S2 基线</b> 直接排最低项</span>
+      <span class="chip"><b>S25 影子</b> 中热门带平局×1.30</span>
+      <span class="chip"><b>低置信</b> 被排≥28% 或边际&lt;1pp</span>
+      <span class="chip"><b>最终单选</b> 保留内取更高者</span>
+    </div>
+  </section>
+
+  <section class="summary" aria-label="汇总">
+    <div class="sum-card"><div class="k">已填场数</div><div class="v" id="sumFilled">0 / 14</div><div class="s" id="sumFilledSub">三项赔率填全才计算</div></div>
+    <div class="sum-card hero"><div class="k">S15 排除分布</div><div class="v" id="sumDist">—</div><div class="s">排 3 / 排 1 / 排 0 各几场</div></div>
+    <div class="sum-card"><div class="k">分歧场 / 低置信场</div><div class="v" id="sumDiverge">0 / 0 场</div><div class="s" id="sumDivergeSub">暂无分歧与低置信</div></div>
+    <div class="sum-card"><div class="k">赛果判定（本期）</div><div class="v" id="sumJudge">未填赛果</div><div class="s" id="sumJudgeSub">填赛果后自动判定三方案与单选对错</div></div>
+  </section>
+
+  <div class="toolbar">
+    <button class="btn primary" id="btnImport" type="button">粘贴导入（赔率 / 实力）</button>
+    <button class="btn" id="btnAdd" type="button">＋ 添加一场</button>
+    <button class="btn" id="btnExample" type="button">填入验证示例</button>
+    <button class="btn" id="btnClear" type="button">清空赔率与实力</button>
+    <button class="btn" id="btnReset" type="button">恢复 14 行</button>
+    <span class="spacer"></span>
+    <div class="copy-line">
+      <div class="copy-text" id="copyText">保留方向清单（S15 双选）会显示在这里，如 01:3/0 02:3/1 …</div>
+      <button class="btn primary copy-btn" type="button" data-copy="copyText" disabled>复制双选清单</button>
+    </div>
+    <div class="copy-line">
+      <div class="copy-text" id="copySingleText">最终单选清单会显示在这里，如 01:3 02:0 …</div>
+      <button class="btn primary copy-btn" type="button" data-copy="copySingleText" disabled>复制单选清单</button>
+    </div>
+  </div>
+
+  <section class="import-panel" id="importPanel" hidden>
+    <h2>批量导入：一行一场</h2>
+    <p>每行填三个赔率，空格或逗号分隔，如 <code>1.93 3.85 3.50</code> 或 <code>1.93,3.85,3.50</code>；也可以在前面带对阵名称，如 <code>利物浦-伯恩茅斯 1.93 3.85 3.50</code>。导入会从第 1 场开始填充，行数超过现有行数时自动加行。</p>
+    <textarea id="importText" placeholder="1.93 3.85 3.50&#10;2.00 3.80 3.60&#10;1.55 4.10 5.50" aria-label="批量导入文本"></textarea>
+    <div class="import-actions">
+      <button class="btn primary" id="btnDoImport" type="button">导入填充</button>
+      <span class="import-msg" id="importMsg"></span>
+    </div>
+    <hr class="import-sep">
+    <h2>实力概率（可选）：一行一场</h2>
+    <p>填了实力概率的场次，最终单选改按<b>实力单选</b>（保留两项中实力概率更高者），并自动标「首选被排」。每行三个数（主胜 / 平局 / 客胜），百分比或小数都可以，如 <code>48 27 25</code> 或 <code>0.48 0.27 0.25</code>；从第 1 场开始填充。</p>
+    <textarea id="strengthText" class="small" placeholder="48 27 25&#10;40 28 32" aria-label="实力概率导入文本"></textarea>
+    <div class="import-actions">
+      <button class="btn primary" id="btnDoStrength" type="button">导入实力概率</button>
+      <button class="btn" id="btnClearStrength" type="button">清除实力概率</button>
+      <button class="btn" id="btnCloseImport" type="button">收起</button>
+      <span class="import-msg" id="strengthMsg"></span>
+    </div>
+  </section>
+
+  <div class="head-row" aria-hidden="true">
+    <span>场次 / 对阵（可选）</span><span>赔率：主胜 · 平局 · 客胜</span><span>去水概率</span>
+    <span>S15 排除（主方案）</span><span>最终单选（两段式）</span><span>S2 / S25 对照 · 赛果</span><span></span>
+  </div>
+  <section class="list" id="list" aria-label="比赛列表"></section>
+
+  <section class="guide" aria-label="使用说明">
+    <h2>使用说明</h2>
+
+    <h3>① 填什么</h3>
+    <ul>
+      <li>每场填三个欧赔：<b>主胜赔率、平局赔率、客胜赔率</b>（十进制，如 1.93 / 3.85 / 3.50），对阵名称可填可不填。</li>
+      <li>填<b>初盘或临场赔率都可以</b>——历史回测里初盘与临场排除准确率基本持平，不必等临场。同一期尽量用同一时点的赔率，别混着填。</li>
+      <li>三项都要填、赔率须 <b>&gt; 1</b>，填全后即时计算，不用点按钮。默认 14 行，可增删；整期赔率可用「粘贴批量导入」一次填完。</li>
+      <li>可选填<b>实力概率</b>（「粘贴导入」面板下半部分，一行一场、胜/平/负三数，百分比或小数均可）：填了的场次最终单选改按实力取，没填的按市场取。</li>
+      <li>本页是静态分享页：<b>不保存数据，刷新后清空</b>。需要留底时，用上方复制按钮把双选清单 / 单选清单复制走。</li>
+    </ul>
+
+    <h3>② 怎么看结果</h3>
+    <ul>
+      <li><b>排除</b> = 判打不出的方向；<b>保留</b>的两个方向就是双选范围。记号：<b>3=主胜，1=平局，0=客胜</b>。如「排除 0 · 保留 3/1」表示判客胜打不出，双选主胜/平局。</li>
+      <li><b>S15 是主方案</b>（绿色高亮），S2、S25 是对照。<b>分歧场</b>（标红）指 S15 与 S2 排除结果不同——这类场次平局与次低胜负项很接近，是最值得多看一眼的临界场。</li>
+      <li><b>平局临界翻转</b>：平局是原始最低项、且与次低项差距在 10% 以内。此时 S15 校准后可能改排那个胜负项，与基线分歧就发生在这里。</li>
+      <li><b>中热门带（平局低估区）</b>：热门概率在 45%–55%。历史数据里这个带平局被市场低估最明显（定价约 24.9%，实际打出约 40.7%），S25 影子方案在这个带把平局乘数加大到 1.30。</li>
+      <li><b>低置信·实力接管</b>：S15 被排项原始概率 <b>≥28%</b>（近均势，历史该类排除准确率仅 57.1%），或 S15 校准边际（次低校准值 − 被排校准值）<b>&lt;1.0pp</b>（赔率填粗一点就可能翻判）。标记者不改排除结果，只提示这场别只靠赔率规则、交给实力分析。S15 格里显示边际 pp。</li>
+      <li><b>最终单选（两段式）</b>：第一段 S15 排除一项，第二段在保留两项里取更高者——默认<b>市场单选</b>（校准概率更高者），填了实力概率则<b>实力单选</b>（实力概率更高者）。格里显示保留边际（两保留项校准概率差）。</li>
+      <li><b>平局带·二段抛硬币</b>：平局被保留且定价在 27%–30%——历史该带平局打出约 40%、热门约 45%，第二段接近抛硬币，单选错多半错在这里。</li>
+      <li><b>首选被排</b>：实力概率最高项正被 S15 第一段排除。此时实力单选改取保留内更高者，这场直接检验「排除排掉实力首选是对是错」。</li>
+      <li><b>市场方向</b>是去水概率最高的一项，只标示市场倾向。</li>
+    </ul>
+
+    <h3>③ 方法原理</h3>
+    <p>市场系统性低估平局：208 场历史数据中平局临场定价均值 22.9%，实际打出 27.9%。直接排除最低项等于默认定价准确，平局会被系统性多排。S15 先把平局概率校准抬高，再排除最低项：</p>
+    <div class="formula">
+      去水概率 p = (1/赔率) ÷ Σ(1/赔率)<br>
+      S15：平局 p × 1.10（只乘平局、不重新归一化）→ 排除校准后最低项；并列时排原始概率更低者，原始亦并列时排平局。<br>
+      S2：直接排除去水概率最低项。S25：热门在 45%–55% 时平局 ×1.30，其余 ×1.10，再排最低项。<br>
+      低置信：被排项原始概率 ≥28% 或校准边际 &lt;1.0pp，只标记、不改规则。<br>
+      最终单选：保留两项中校准概率（市场）或实力概率（填了时）更高者；实力并列时取市场单选。
+    </div>
+    <p class="muted">历史回测（208 场）：S15 排除准确率 83.2%，基线 S2 为 80.3%；S15 在每个分段都不输基线。乘数 1.10 带样本内选样成分，属回测结果、非保证，未来按约八成期望看待。按赔率变化方向排除在回测中表现最差（约 60%），所以本工具不使用变赔信息。</p>
+    <p class="muted">两段式单选回测（208 场）：市场单选 52.4%（第一段排对时条件准确率 63.0%），第二段 odds 规则到顶、突破靠实力信息（190 场参考首选 53.2% 对市场热门 50.5%）。单选是二选一再压一层，错 4–5 场一期是常态。</p>
+    <p class="muted">验证示例：填 2.00 / 3.80 / 3.60，去水概率应为 48.0% / 25.3% / 26.7%，S15 排 0 保留 3/1、边际约 1.1pp（不标低置信），S2 排 1，该行标为分歧场，最终单选为 3。点上方「填入验证示例」可直接核对。</p>
+
+    <h3>④ 赛果判定怎么用</h3>
+    <p>赛后在每场右侧下拉选实际赛果（3/1/0），页面自动判定：三方案排除对错（被排除项 ≠ 赛果为对）、最终单选对错及错误分解——<b>一段错</b>（被排项打出）、<b>二段错-平局</b>（保留内取胜负项、打出平局）、<b>二段错-对面胜</b>（保留内取错胜负项）。汇总区同时给出市场单选与实力单选各自准确率（实力单选只统计填了实力概率的场次）。只统计同时填了赔率和赛果的场次。</p>
+
+    <p class="disclaimer">免责声明：本工具为赔率数据分析工具，历史回测不代表未来结果，不构成投注建议，不保证命中。请理性看待，量力而行。</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var LABELS = ["主胜","平局","客胜"];
+  var CODES  = ["3","1","0"];
+  var ORDER  = [0,1,2]; // retain display order 3/1/0
+
+  function blankRow(){ return {name:"", odds:["","",""], result:"", strength:null}; }
+  var rows = [];
+  for (var i=0;i<14;i++) rows.push(blankRow());
+
+  var listEl = document.getElementById("list");
+
+  function parseOdds(row){
+    var vals = row.odds.map(function(s){
+      if (s === "" || s === null || s === undefined) return NaN;
+      return parseFloat(String(s).replace(",","."));
+    });
+    var filled = row.odds.filter(function(s){ return String(s).trim() !== ""; }).length;
+    var valid = vals.every(function(v){ return isFinite(v) && v > 1; });
+    return {vals:vals, filled:filled, valid:valid};
+  }
+
+  // Exclude index: lowest calibrated; tie -> lower raw; still tie -> draw(1)
+  function excludeIndex(cal, raw){
+    var min = Math.min(cal[0], cal[1], cal[2]);
+    var cand = [0,1,2].filter(function(i){ return Math.abs(cal[i]-min) < 1e-12; });
+    if (cand.length === 1) return cand[0];
+    var minRaw = Math.min.apply(null, cand.map(function(i){ return raw[i]; }));
+    cand = cand.filter(function(i){ return Math.abs(raw[i]-minRaw) < 1e-12; });
+    if (cand.length === 1) return cand[0];
+    return cand.indexOf(1) >= 0 ? 1 : cand[0];
+  }
+
+  function analyze(row){
+    var p = parseOdds(row);
+    if (!p.valid) return null;
+    var inv = p.vals.map(function(v){ return 1/v; });
+    var sum = inv[0]+inv[1]+inv[2];
+    var prob = inv.map(function(v){ return v/sum; });
+    var fav = 0;
+    for (var i=1;i<3;i++) if (prob[i] > prob[fav]) fav = i;
+    var s2  = excludeIndex(prob, prob);
+    var cal15 = [prob[0], prob[1]*1.10, prob[2]];
+    var s15 = excludeIndex(cal15, prob);
+    var mult25 = (prob[fav] >= 0.45 && prob[fav] <= 0.55) ? 1.30 : 1.10;
+    var cal25 = [prob[0], prob[1]*mult25, prob[2]];
+    var s25 = excludeIndex(cal25, prob);
+    // tags
+    var sorted = [0,1,2].slice().sort(function(a,b){ return prob[a]-prob[b]; });
+    var flip = (sorted[0] === 1) && (prob[sorted[1]] <= prob[1]*1.10 + 1e-12);
+    var band = (prob[fav] >= 0.45 && prob[fav] <= 0.55);
+    // low confidence: excluded raw prob >=28% or S15 calibrated margin <1.0pp
+    var calSorted = cal15.slice().sort(function(a,b){ return a-b; });
+    var exclMargin = calSorted[1] - calSorted[0];
+    var lowHigh = prob[s15] >= 0.28;
+    var lowMargin = exclMargin < 0.01;
+    var lowConf = lowHigh || lowMargin;
+    // two-stage final single: retained two, take higher
+    var retained = ORDER.filter(function(i){ return i !== s15; });
+    function pickHigher(values, tieValues){
+      var x = retained[0], y = retained[1];
+      if (Math.abs(values[x]-values[y]) > 1e-12) return values[x] > values[y] ? x : y;
+      if (tieValues && Math.abs(tieValues[x]-tieValues[y]) > 1e-12) return tieValues[x] > tieValues[y] ? x : y;
+      return x === 1 ? y : x;
+    }
+    var marketPick = pickHigher(cal15, prob);
+    var retainMargin = Math.abs(cal15[retained[0]] - cal15[retained[1]]);
+    var drawBand = retained.indexOf(1) >= 0 && prob[1] >= 0.27 && prob[1] <= 0.30;
+    var strengthPick = null, strengthFirst = null, firstExcluded = false, strengthTie = false;
+    if (row.strength){
+      strengthFirst = 0;
+      for (var k=1;k<3;k++) if (row.strength[k] > row.strength[strengthFirst]) strengthFirst = k;
+      firstExcluded = (strengthFirst === s15);
+      strengthTie = Math.abs(row.strength[retained[0]] - row.strength[retained[1]]) <= 1e-12;
+      strengthPick = strengthTie ? marketPick : pickHigher(row.strength, cal15);
+    }
+    return {prob:prob, payout:1/sum, fav:fav, s2:s2, s15:s15, s25:s25,
+            diverge:(s15 !== s2), flip:flip, band:band,
+            exclMargin:exclMargin, lowConf:lowConf, lowHigh:lowHigh, lowMargin:lowMargin,
+            retained:retained, marketPick:marketPick, retainMargin:retainMargin,
+            drawBand:drawBand, strengthPick:strengthPick, strengthFirst:strengthFirst,
+            firstExcluded:firstExcluded, strengthTie:strengthTie,
+            finalPick:(strengthPick !== null ? strengthPick : marketPick),
+            finalSource:(strengthPick !== null ? "实力" : "市场")};
+  }
+
+  function retainStr(exIdx){
+    return ORDER.filter(function(i){ return i !== exIdx; })
+                .map(function(i){ return CODES[i]; }).join("/");
+  }
+  function pct(x){ return (x*100).toFixed(1) + "%"; }
+  function pad2(n){ return (n<10?"0":"") + n; }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+
+  function buildList(){
+    listEl.innerHTML = "";
+    rows.forEach(function(row, idx){
+      var el = document.createElement("article");
+      el.className = "match";
+      el.setAttribute("data-idx", idx);
+      el.innerHTML =
+        '<div class="cell-name"><div class="no">第 ' + pad2(idx+1) + ' 场</div>' +
+          '<input class="name-input" type="text" placeholder="对阵名称（可选）" value="' + esc(row.name) + '" aria-label="第' + (idx+1) + '场对阵名称"></div>' +
+        '<div class="cell-odds"><div class="odds">' +
+          LABELS.map(function(lab, j){
+            return '<div><label>' + lab + ' ' + CODES[j] + '</label>' +
+              '<input class="odd-input" data-j="' + j + '" type="text" inputmode="decimal" placeholder="赔率" value="' + esc(row.odds[j]) + '" aria-label="第' + (idx+1) + '场' + lab + '赔率"></div>';
+          }).join("") +
+        '</div><div class="hint"></div></div>' +
+        '<div class="cell-prob"></div>' +
+        '<div class="cell-s15"></div>' +
+        '<div class="cell-single"></div>' +
+        '<div class="cell-others"></div>' +
+        '<button class="del" type="button" title="删除这一行" aria-label="删除第' + (idx+1) + '行">×</button>';
+
+      el.querySelector(".name-input").addEventListener("input", function(e){ row.name = e.target.value; });
+      el.querySelectorAll(".odd-input").forEach(function(inp){
+        inp.addEventListener("input", function(e){
+          row.odds[+e.target.getAttribute("data-j")] = e.target.value.trim();
+          updateRow(idx);
+          updateSummary();
+        });
+      });
+      el.querySelector(".del").addEventListener("click", function(){
+        rows.splice(idx, 1);
+        if (rows.length === 0) rows.push(blankRow());
+        buildList(); updateSummary();
+      });
+      listEl.appendChild(el);
+      updateRow(idx);
+    });
+  }
+
+  function updateRow(idx){
+    var row = rows[idx];
+    var el = listEl.children[idx];
+    if (!el) return;
+    var a = analyze(row);
+    var p = parseOdds(row);
+    var hint = el.querySelector(".hint");
+    el.querySelectorAll(".odd-input").forEach(function(inp, j){
+      var v = parseFloat(String(row.odds[j]).replace(",","."));
+      inp.classList.toggle("bad", String(row.odds[j]).trim() !== "" && !(isFinite(v) && v > 1));
+    });
+    el.classList.toggle("diverge", !!(a && a.diverge));
+    el.classList.toggle("lowconf", !!(a && a.lowConf));
+
+    var probCell = el.querySelector(".cell-prob");
+    var s15Cell  = el.querySelector(".cell-s15");
+    var singleCell = el.querySelector(".cell-single");
+    var othCell  = el.querySelector(".cell-others");
+
+    if (!a){
+      hint.textContent = p.filled === 0 ? "填三项赔率后自动计算" :
+        "赔率须 > 1，三项填全才计算";
+      hint.classList.toggle("err", p.filled > 0);
+      probCell.innerHTML = '<div class="empty">去水概率待计算</div>';
+      s15Cell.innerHTML  = '<div class="empty">S15 判别待计算</div>';
+      singleCell.innerHTML = '<div class="empty">最终单选待计算</div>';
+      othCell.innerHTML  = resultHtml(row, null);
+      bindResult(el, idx);
+      return;
+    }
+    hint.textContent = "";
+    hint.classList.remove("err");
+
+    probCell.innerHTML =
+      '<div class="probs">' + a.prob.map(function(pr, j){
+        return '<div class="prob' + (j===a.fav ? " fav" : "") + '"><div class="pl">' + LABELS[j] + " " + CODES[j] +
+               '</div><div class="pv">' + pct(pr) + "</div></div>";
+      }).join("") + "</div>" +
+      '<div class="meta">市场方向 <b>' + LABELS[a.fav] + " " + CODES[a.fav] + "</b> · 返还率 <b>" + pct(a.payout) + "</b></div>" +
+      '<div class="tags">' +
+        (a.diverge ? '<span class="tag div">分歧场</span>' : "") +
+        (a.lowConf ? '<span class="tag low">低置信·实力接管</span>' : "") +
+        (a.flip ? '<span class="tag flip">平局临界翻转</span>' : "") +
+        (a.band ? '<span class="tag band">中热门带（平局低估区）</span>' : "") +
+      "</div>";
+
+    var lowWhy = [];
+    if (a.lowHigh) lowWhy.push("被排 " + pct(a.prob[a.s15]));
+    if (a.lowMargin) lowWhy.push("边际 " + (a.exclMargin*100).toFixed(2) + "pp");
+    s15Cell.innerHTML =
+      '<div class="s15"><div class="lab">S15 主方案</div>' +
+      '<div class="big">排除 ' + CODES[a.s15] + " · 保留 " + retainStr(a.s15) + "</div>" +
+      '<div class="sub">判 ' + LABELS[a.s15] + " 打不出，双选 " +
+        ORDER.filter(function(i){return i!==a.s15;}).map(function(i){return LABELS[i];}).join("/") +
+        " · 边际 " + (a.exclMargin*100).toFixed(2) + "pp" +
+        (a.lowConf ? "<br><b>低置信·实力接管</b>（" + lowWhy.join("、") + "）" : "") + "</div></div>";
+
+    var singleSub = a.finalSource + "单选 · 保留边际 " + (a.retainMargin*100).toFixed(1) + "pp";
+    if (row.strength){
+      singleSub += "<br>实力 " + row.strength.map(function(v){ return (v*100).toFixed(0); }).join("/") +
+        " · 市场单选 " + CODES[a.marketPick] +
+        (a.strengthTie ? "（实力并列，取市场）" : "");
+    }
+    singleCell.innerHTML =
+      '<div class="single"><div class="lab">最终单选（两段式）</div>' +
+      '<div class="big">单选 ' + CODES[a.finalPick] + " " + LABELS[a.finalPick] + "</div>" +
+      '<div class="sub">' + singleSub + "</div>" +
+      '<div class="tags">' +
+        (a.firstExcluded ? '<span class="tag firstexcl">首选被排</span>' : "") +
+        (a.drawBand ? '<span class="tag drawband">平局带·二段抛硬币</span>' : "") +
+      "</div></div>";
+
+    othCell.innerHTML =
+      '<div class="others">' +
+      '<div><span class="lab">S2 基线</span>排除 <span class="' + (a.s2!==a.s15?"diff":"") + '">' + CODES[a.s2] + "</span> · 保留 " + retainStr(a.s2) + "</div>" +
+      '<div><span class="lab">S25 影子</span>排除 <span class="' + (a.s25!==a.s15?"diff":"") + '">' + CODES[a.s25] + "</span> · 保留 " + retainStr(a.s25) + "</div>" +
+      "</div>" + resultHtml(row, a);
+    bindResult(el, idx);
+  }
+
+  function resultHtml(row, a){
+    var opts = '<option value="">未填</option>' + CODES.map(function(c, j){
+      return '<option value="' + c + '"' + (row.result===c ? " selected" : "") + ">" + c + " " + LABELS[j] + "</option>";
+    }).join("");
+    var judge = "";
+    if (a && row.result !== ""){
+      var r = CODES.indexOf(row.result);
+      function mark(ex){ return ex !== r ? '<span class="ok">✓对</span>' : '<span class="no2">✗错</span>'; }
+      var singleMark;
+      if (a.finalPick === r) singleMark = '<span class="ok">单选✓对</span>';
+      else if (r === a.s15) singleMark = '<span class="no2">单选✗一段错</span>';
+      else if (r === 1) singleMark = '<span class="no2">单选✗二段错-平局</span>';
+      else singleMark = '<span class="no2">单选✗二段错-对面胜</span>';
+      judge = '<span class="judge">S15 ' + mark(a.s15) + " · S2 " + mark(a.s2) + " · S25 " + mark(a.s25) + " · " + singleMark + "</span>";
+    }
+    return '<div class="result-row"><label>赛果</label><select class="result-select" aria-label="实际赛果">' + opts + "</select>" + judge + "</div>";
+  }
+
+  function bindResult(el, idx){
+    var sel = el.querySelector(".result-select");
+    if (!sel) return;
+    sel.addEventListener("change", function(e){
+      rows[idx].result = e.target.value;
+      updateRow(idx);
+      updateSummary();
+    });
+  }
+
+  function updateSummary(){
+    var filled = 0, dist = [0,0,0], divergeNos = [], lowNos = [], listParts = [], singleParts = [];
+    var judge = {s15:[0,0], s2:[0,0], s25:[0,0]}; // [correct, total]
+    var singleJudge = {market:[0,0], strength:[0,0]};
+    var decomp = {stage1:0, stage2draw:0, stage2opp:0};
+    rows.forEach(function(row, idx){
+      var a = analyze(row);
+      if (!a) return;
+      filled++;
+      dist[a.s15]++;
+      if (a.diverge) divergeNos.push(pad2(idx+1));
+      if (a.lowConf) lowNos.push(pad2(idx+1));
+      listParts.push(pad2(idx+1) + ":" + retainStr(a.s15));
+      singleParts.push(pad2(idx+1) + ":" + CODES[a.finalPick]);
+      if (row.result !== ""){
+        var r = CODES.indexOf(row.result);
+        [["s15",a.s15],["s2",a.s2],["s25",a.s25]].forEach(function(pair){
+          judge[pair[0]][1]++;
+          if (pair[1] !== r) judge[pair[0]][0]++;
+        });
+        singleJudge.market[1]++;
+        if (a.marketPick === r) singleJudge.market[0]++;
+        if (a.strengthPick !== null){
+          singleJudge.strength[1]++;
+          if (a.strengthPick === r) singleJudge.strength[0]++;
+        }
+        if (a.finalPick !== r){
+          if (r === a.s15) decomp.stage1++;
+          else if (r === 1) decomp.stage2draw++;
+          else decomp.stage2opp++;
+        }
+      }
+    });
+    document.getElementById("sumFilled").textContent = filled + " / " + rows.length;
+    document.getElementById("sumFilledSub").textContent =
+      filled === rows.length && rows.length > 0 ? "全部填完，可复制清单" : "三项赔率填全才计算";
+    document.getElementById("sumDist").textContent = filled ?
+      ("排3 " + dist[0] + " · 排1 " + dist[1] + " · 排0 " + dist[2]) : "—";
+    document.getElementById("sumDiverge").textContent = divergeNos.length + " / " + lowNos.length + " 场";
+    var divParts = [];
+    if (divergeNos.length) divParts.push("分歧第 " + divergeNos.join("、") + " 场");
+    if (lowNos.length) divParts.push("低置信第 " + lowNos.join("、") + " 场");
+    document.getElementById("sumDivergeSub").textContent = divParts.length ? divParts.join("；") : "暂无分歧与低置信";
+
+    var total = judge.s15[1];
+    if (total === 0){
+      document.getElementById("sumJudge").textContent = "未填赛果";
+      document.getElementById("sumJudgeSub").textContent = "填赛果后自动判定三方案与单选对错";
+    } else {
+      function acc(pair){ return pair[0] + "/" + pair[1] + "（" + Math.round(pair[0]/pair[1]*100) + "%）"; }
+      document.getElementById("sumJudge").textContent = "S15 " + acc(judge.s15);
+      var singleSub = "单选 市场 " + acc(singleJudge.market);
+      if (singleJudge.strength[1] > 0) singleSub += " · 实力 " + acc(singleJudge.strength);
+      var wrong = decomp.stage1 + decomp.stage2draw + decomp.stage2opp;
+      if (wrong > 0) singleSub += "；单选错分解 一段错 " + decomp.stage1 + " · 二段错-平局 " + decomp.stage2draw + " · 二段错-对面胜 " + decomp.stage2opp;
+      document.getElementById("sumJudgeSub").textContent =
+        "S2 " + acc(judge.s2) + " · S25 " + acc(judge.s25) + "，共判定 " + total + " 场；" + singleSub;
+    }
+
+    function setCopy(id, parts, placeholder){
+      var el = document.getElementById(id);
+      var btn = document.querySelector('[data-copy="' + id + '"]');
+      if (parts.length){
+        el.textContent = parts.join("  ");
+        el.classList.add("has");
+        if (btn) btn.disabled = false;
+      } else {
+        el.textContent = placeholder;
+        el.classList.remove("has");
+        if (btn) btn.disabled = true;
+      }
+    }
+    setCopy("copyText", listParts, "保留方向清单（S15 双选）会显示在这里，如 01:3/0 02:3/1 …");
+    setCopy("copySingleText", singleParts, "最终单选清单会显示在这里，如 01:3 02:0 …");
+  }
+
+  // Toolbar
+  document.getElementById("btnAdd").addEventListener("click", function(){
+    rows.push(blankRow()); buildList(); updateSummary();
+    var last = listEl.lastElementChild;
+    if (last) last.scrollIntoView({behavior:"smooth", block:"center"});
+  });
+  document.getElementById("btnClear").addEventListener("click", function(){
+    rows.forEach(function(r){ r.odds = ["","",""]; r.result = ""; r.strength = null; });
+    buildList(); updateSummary();
+  });
+  document.getElementById("btnReset").addEventListener("click", function(){
+    rows = []; for (var i=0;i<14;i++) rows.push(blankRow());
+    buildList(); updateSummary();
+  });
+  document.getElementById("btnExample").addEventListener("click", function(){
+    rows[0].odds = ["2.00","3.80","3.60"];
+    if (!rows[0].name) rows[0].name = "验证示例";
+    buildList(); updateSummary();
+    listEl.firstElementChild.scrollIntoView({behavior:"smooth", block:"center"});
+  });
+
+  var panel = document.getElementById("importPanel");
+  document.getElementById("btnImport").addEventListener("click", function(){
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) document.getElementById("importText").focus();
+  });
+  document.getElementById("btnCloseImport").addEventListener("click", function(){ panel.hidden = true; });
+
+  document.getElementById("btnDoImport").addEventListener("click", function(){
+    var text = document.getElementById("importText").value;
+    var msg = document.getElementById("importMsg");
+    var lines = text.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    var parsed = [], skipped = 0;
+    lines.forEach(function(line){
+      var nums = line.match(/\d+(?:\.\d+)?/g) || [];
+      if (nums.length < 3){ skipped++; return; }
+      var odds = nums.slice(-3);
+      // name = text before the odds, minus leading index numbers/separators
+      var name = line;
+      odds.slice().reverse().forEach(function(n){
+        var pos = name.lastIndexOf(n);
+        if (pos >= 0) name = name.slice(0, pos);
+      });
+      name = name.replace(/^[\d\s.,，。:：、\-–—|/]+/, "").replace(/[\s.,，。:：、\-–—|/]+$/, "").trim();
+      parsed.push({name:name, odds:odds});
+    });
+    if (!parsed.length){
+      msg.textContent = "没识别到赔率：每行需要三个数字，如 1.93 3.85 3.50";
+      msg.classList.add("err");
+      return;
+    }
+    while (rows.length < parsed.length) rows.push(blankRow());
+    parsed.forEach(function(item, i){
+      rows[i].odds = item.odds.slice();
+      if (item.name) rows[i].name = item.name;
+    });
+    buildList(); updateSummary();
+    msg.classList.remove("err");
+    msg.textContent = "已导入 " + parsed.length + " 场" + (skipped ? "，跳过 " + skipped + " 行（数字不足三个）" : "") + "。";
+  });
+
+  document.getElementById("btnDoStrength").addEventListener("click", function(){
+    var text = document.getElementById("strengthText").value;
+    var msg = document.getElementById("strengthMsg");
+    var lines = text.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    var parsed = [], skipped = 0;
+    lines.forEach(function(line){
+      var nums = (line.match(/\d+(?:\.\d+)?/g) || []).map(parseFloat);
+      if (nums.length < 3){ skipped++; return; }
+      var v = nums.slice(-3);
+      var sum = v[0] + v[1] + v[2];
+      if (!(sum > 0) || v.some(function(x){ return x < 0; })){ skipped++; return; }
+      parsed.push(v.map(function(x){ return x / sum; }));
+    });
+    if (!parsed.length){
+      msg.textContent = "没识别到实力概率：每行需要三个数，如 48 27 25";
+      msg.classList.add("err");
+      return;
+    }
+    while (rows.length < parsed.length) rows.push(blankRow());
+    parsed.forEach(function(v, i){ rows[i].strength = v; });
+    buildList(); updateSummary();
+    msg.classList.remove("err");
+    msg.textContent = "已导入 " + parsed.length + " 场实力概率" + (skipped ? "，跳过 " + skipped + " 行" : "") + "，这些场最终单选按实力取。";
+  });
+  document.getElementById("btnClearStrength").addEventListener("click", function(){
+    rows.forEach(function(r){ r.strength = null; });
+    document.getElementById("strengthText").value = "";
+    document.getElementById("strengthMsg").textContent = "实力概率已清除，最终单选回到市场口径。";
+    buildList(); updateSummary();
+  });
+
+  document.querySelectorAll(".copy-btn").forEach(function(copyBtn){
+  copyBtn.addEventListener("click", function(){
+    var text = document.getElementById(copyBtn.getAttribute("data-copy")).textContent;
+    var btn = copyBtn;
+    function done(){
+      var old = btn.textContent;
+      btn.textContent = "已复制 ✓";
+      setTimeout(function(){ btn.textContent = old; }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){}
+      document.body.removeChild(ta);
+    }
+  });
+  });
+
+  buildList();
+  updateSummary();
+})();
+</script>
+</body>
+</html>
