@@ -28,8 +28,8 @@
 <div class="sub">粘贴 Pinnacle + Bet365 初赔（主胜/平局/客胜），可加即时赔率（每行 12 个赔率：前 6 初盘、后 6 即时），自动给出<b>最有可能打出的方向</b>和<b>具体排除方向</b>，并按 10 年数据校准三方向概率。校准依据见页面下方说明与准确率参考。</div>
 
 <div class="card">
-  <label><b>直接粘贴识别</b>：整段粘贴赔率文字，粘贴后自动识别（一行一场：3 个=一家初盘，6 个=两家初盘，12 个=两家初盘+两家即时）</label>
-  <textarea id="pasteBox" placeholder="埃弗顿 vs 桑德兰 2.10 3.40 3.60 2.05 3.30 3.50&#10;阿森纳-曼联 1.40/4.80/7.50"></textarea>
+  <label><b>直接粘贴识别</b>：整段粘贴赔率文字，粘贴后自动识别（一行一个公司：初赔主/平/客 + 即时主/平/客（即时可不填）；两行一场，对阵名可写在第一行前面或单独一行）</label>
+  <textarea id="pasteBox" placeholder="埃弗顿 vs 桑德兰 Pinnacle 2.10 3.40 3.60 1.95 3.50 4.00&#10;Bet365 2.05 3.30 3.50 1.90 3.40 3.90&#10;阿森纳-曼联 Pinnacle 1.40 4.80 7.50&#10;Bet365 1.38 4.60 7.00"></textarea>
   <div id="pasteOut" style="margin-top:12px;overflow-x:auto"></div>
   <button class="secondary" onclick="copyPaste()">复制识别结果</button>
 </div>
@@ -158,24 +158,46 @@ function calcOne(){
 var lastPaste='';
 function parsePaste(text){
   var lines=text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
-  var items=[],pendingName='';
-  lines.forEach(function(line){
-    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<60;});
+  var items=[],pendingName='',pendingBook=null;
+  function bookOf(line,nums){
+    var isB=/bet365|365/i.test(line), isPS=/pinnacle|平博/i.test(line);
     var name=line.replace(/\d+\.\d+/g,' ').replace(/[\/|\t]+/g,' ')
       .replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
       .replace(/\s+/g,' ').trim();
-    if(nums.length===0){if(name)pendingName=name;return;}
-    if(!name&&pendingName){name=pendingName;pendingName='';}
-    var i=0;
-    while(i<nums.length){
-      var chunk=nums.slice(i,i+12);
-      if(chunk.length>=12){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:devig(chunk[3],chunk[4],chunk[5]),ips:devig(chunk[6],chunk[7],chunk[8]),ib:devig(chunk[9],chunk[10],chunk[11])});i+=12;}
-      else if(chunk.length>=6){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:devig(chunk[3],chunk[4],chunk[5])});i+=6;}
-      else if(chunk.length>=3){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:null});i+=3;}
-      else break;
-      name='';
+    return{isB:isB,isPS:isPS,name:name,
+      init:devig(nums[0],nums[1],nums[2]),
+      inst:nums.length>=6?devig(nums[3],nums[4],nums[5]):null};
+  }
+  function flush(){
+    if(!pendingBook)return;
+    items.push(pendingBook);pendingBook=null;
+  }
+  lines.forEach(function(line){
+    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<60;});
+    if(nums.length<3){
+      var nm=line.replace(/[\/|\t]+/g,' ').replace(/\s+/g,' ').trim();
+      if(nm){flush();pendingName=nm;}
+      return;
     }
+    var bk=bookOf(line,nums);
+    var matchName=bk.name||pendingName;
+    if(!pendingBook){
+      pendingBook={name:matchName,ps:null,b:null,ips:null,ib:null,_filled:0};
+      pendingName='';
+    }
+    // 决定这一行是 Pinnacle 还是 Bet365：写了公司名按名，没写按顺序（第一行PS、第二行B365）
+    var slot;
+    if(bk.isB&&!bk.isPS)slot='b';
+    else if(bk.isPS&&!bk.isB)slot='ps';
+    else slot=pendingBook._filled===0?'ps':'b';
+    if(pendingBook[slot]){flush();pendingBook={name:matchName,ps:null,b:null,ips:null,ib:null,_filled:0};}
+    pendingBook[slot]=bk.init;
+    pendingBook[slot==='ps'?'ips':'ib']=bk.inst;
+    if(matchName&&!pendingBook.name)pendingBook.name=matchName;
+    pendingBook._filled++;
+    if(pendingBook._filled>=2)flush();
   });
+  flush();
   return items;
 }
 function renderPaste(){
