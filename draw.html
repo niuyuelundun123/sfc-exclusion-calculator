@@ -103,7 +103,12 @@ function analyse(name,ps,b){
   // S15 排除（以 Pinnacle 优先的去水为准）
   var adj=[base[0],base[1]*1.10,base[2]], labels=['主胜','平局','客胜'];
   var ex=adj.indexOf(Math.min.apply(null,adj));
-  return{name:name||'—',ps:ps,b:b,drawRaw:drawRaw,cal:cal,zone:zone,cls:cls,advice:advice,notes:notes,fav:fav,homeFav:homeFav,excl:labels[ex]};
+  var weakWin=base[0]<=base[2]?'主胜':'客胜', exclAdvice;
+  if(cal<12)exclAdvice='排平局（强）';
+  else if(cal<18)exclAdvice='排平局';
+  else if(cal<24)exclAdvice='灰区，按S15排'+labels[ex];
+  else exclAdvice='不排平局，排'+weakWin;
+  return{name:name||'—',ps:ps,b:b,drawRaw:drawRaw,cal:cal,zone:zone,cls:cls,advice:advice,notes:notes,fav:fav,homeFav:homeFav,excl:labels[ex],exclAdvice:exclAdvice};
 }
 function fmt(x){return x==null?'—':x.toFixed(1)+'%';}
 function calcOne(){
@@ -114,7 +119,7 @@ function calcOne(){
   if(!r){out.innerHTML='<span class="note">请至少填一家完整的三项赔率（都大于1）。</span>';return;}
   out.innerHTML='<div class="big">校准平局概率 '+r.cal.toFixed(1)+'% <span class="zone '+r.cls+'">'+r.zone+'</span></div>'+
    '<div class="note">Pinnacle去水 主/平/客：'+(r.ps?r.ps.map(fmt).join(' / '):'未填')+'<br>Bet365去水 主/平/客：'+(r.b?r.b.map(fmt).join(' / '):'未填')+
-   '<br>热门强度 '+r.fav.toFixed(1)+'%（'+(r.homeFav?'主热门':'客热门')+'）｜S15排除：'+r.excl+'<br><b>建议：</b>'+r.advice+
+   '<br>热门强度 '+r.fav.toFixed(1)+'%（'+(r.homeFav?'主热门':'客热门')+'）｜S15排除：'+r.excl+'｜排除建议：<b>'+r.exclAdvice+'</b><br><b>建议：</b>'+r.advice+
    (r.notes.length?'<br>'+r.notes.join('；'):'')+'</div>';
 }
 var lastBatch='';
@@ -127,11 +132,11 @@ function calcBatch(){
     if(nums.length>=6){ps=devig(nums[0],nums[1],nums[2]);b=devig(nums[3],nums[4],nums[5]);}
     else if(nums.length>=3){ps=devig(nums[0],nums[1],nums[2]);}
     var r=analyse(name,ps,b); if(!r)return;
-    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.ps?r.ps[1]:null)+'</td><td>'+fmt(r.b?r.b[1]:null)+'</td><td><b>'+r.cal.toFixed(1)+'%</b></td><td><span class="zone '+r.cls+'">'+r.zone+'</span></td><td>'+r.excl+'</td><td>'+r.advice+'</td></tr>');
-    texts.push(r.name+' 校准平局'+r.cal.toFixed(1)+'% '+r.zone+' S15排'+r.excl);
+    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.ps?r.ps[1]:null)+'</td><td>'+fmt(r.b?r.b[1]:null)+'</td><td><b>'+r.cal.toFixed(1)+'%</b></td><td><span class="zone '+r.cls+'">'+r.zone+'</span></td><td><b>'+r.exclAdvice+'</b></td><td>'+r.advice+'</td></tr>');
+    texts.push(r.name+' 校准平局'+r.cal.toFixed(1)+'% '+r.zone+' '+r.exclAdvice+'（S15排'+r.excl+'）');
   });
   document.getElementById('batchOut').innerHTML=rows.length?
-    '<table><tr><th>对阵</th><th>Pinnacle平局去水</th><th>Bet365平局去水</th><th>校准平局</th><th>判定</th><th>S15排</th><th>建议</th></tr>'+rows.join('')+'</table>'
+    '<table><tr><th>对阵</th><th>Pinnacle平局去水</th><th>Bet365平局去水</th><th>校准平局</th><th>判定</th><th>排除建议</th><th>建议</th></tr>'+rows.join('')+'</table>'
     :'<span class="note">没有识别到赔率，每行至少三个小数赔率。</span>';
   lastBatch=texts.join('\n');
 }
@@ -171,11 +176,11 @@ function renderPaste(){
   var items=parsePaste(text),rows=[],texts=[];
   items.forEach(function(it){
     var r=analyse(it.name,it.ps,it.b); if(!r)return;
-    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.ps?r.ps[1]:null)+'</td><td>'+fmt(r.b?r.b[1]:null)+'</td><td><b>'+r.cal.toFixed(1)+'%</b></td><td><span class="zone '+r.cls+'">'+r.zone+'</span></td><td>'+r.excl+'</td><td>'+r.advice+'</td></tr>');
-    texts.push(r.name+' 校准平局'+r.cal.toFixed(1)+'% '+r.zone+' S15排'+r.excl);
+    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.ps?r.ps[1]:null)+'</td><td>'+fmt(r.b?r.b[1]:null)+'</td><td><b>'+r.cal.toFixed(1)+'%</b></td><td><span class="zone '+r.cls+'">'+r.zone+'</span></td><td><b>'+r.exclAdvice+'</b></td><td>'+r.advice+'</td></tr>');
+    texts.push(r.name+' 校准平局'+r.cal.toFixed(1)+'% '+r.zone+' '+r.exclAdvice+'（S15排'+r.excl+'）');
   });
   out.innerHTML=rows.length?
-    '<table><tr><th>对阵</th><th>Pinnacle平局去水</th><th>Bet365平局去水</th><th>校准平局</th><th>判定</th><th>S15排</th><th>建议</th></tr>'+rows.join('')+'</table>'
+    '<table><tr><th>对阵</th><th>Pinnacle平局去水</th><th>Bet365平局去水</th><th>校准平局</th><th>判定</th><th>排除建议</th><th>建议</th></tr>'+rows.join('')+'</table>'
     :'<span class="note">没识别到赔率：需要每场至少三个小数赔率（主/平/客）。</span>';
   lastPaste=texts.join('\n');
 }
