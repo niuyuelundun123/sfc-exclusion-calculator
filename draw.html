@@ -103,11 +103,9 @@ function analyse(name,ps,b){
   // S15 排除（以 Pinnacle 优先的去水为准）
   var adj=[base[0],base[1]*1.10,base[2]], labels=['主胜','平局','客胜'];
   var ex=adj.indexOf(Math.min.apply(null,adj));
-  var weakWin=base[0]<=base[2]?'主胜':'客胜', exclAdvice;
-  if(cal<12)exclAdvice='排平局（强）';
-  else if(cal<18)exclAdvice='排平局';
-  else if(cal<24)exclAdvice='灰区，按S15排'+labels[ex];
-  else exclAdvice='不排平局，排'+weakWin;
+  var exclAdvice='排'+labels[ex]+'（S15）';
+  if(cal<12&&ex===1)exclAdvice='排平局（强）';
+  if(cal>=24&&ex===1)exclAdvice='排平局（平局活跃区，谨慎）';
   return{name:name||'—',ps:ps,b:b,drawRaw:drawRaw,cal:cal,zone:zone,cls:cls,advice:advice,notes:notes,fav:fav,homeFav:homeFav,excl:labels[ex],exclAdvice:exclAdvice};
 }
 function fmt(x){return x==null?'—':x.toFixed(1)+'%';}
