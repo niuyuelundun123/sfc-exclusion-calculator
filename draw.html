@@ -29,7 +29,14 @@
 <div class="sub">填 Pinnacle 与 Bet365 的初赔（主胜 / 平局 / 客胜），自动去水并按 10 年 30,756 场一级联赛数据校准，判断这场平局是难出、灰区还是高发。只有一家赔率也能算（优先 Pinnacle，它的刻度最准）。这是概率校准，不是保证命中。</div>
 
 <div class="card">
-  <label>对阵名称（可不填）</label>
+  <label><b>直接粘贴识别</b>：把赔率页复制的文字整段粘进来（对阵+Pinnacle/Bet365赔率，空格/斜杠/换行分隔都行），粘贴后自动识别</label>
+  <textarea id="pasteBox" placeholder="例：埃弗顿 vs 桑德兰 2.10 3.40 3.60 2.05 3.30 3.50&#10;或：阿森纳-曼联 1.40/4.80/7.50&#10;一行一场，或对阵一行、赔率下一行都可以"></textarea>
+  <div id="pasteOut" style="margin-top:12px;overflow-x:auto"></div>
+  <button class="secondary" onclick="copyPaste()">复制识别结果</button>
+</div>
+
+<div class="card">
+  <label>手动输入（对阵名称（可不填）</label>
   <input type="text" id="name" placeholder="例：埃弗顿 vs 桑德兰">
   <label>Pinnacle 初赔：主胜 / 平局 / 客胜</label>
   <div class="row">
@@ -133,6 +140,52 @@ function copyBatch(){
   if(navigator.clipboard)navigator.clipboard.writeText(lastBatch).then(function(){alert('已复制');});
   else prompt('复制结果',lastBatch);
 }
+
+var lastPaste='';
+function parsePaste(text){
+  var lines=text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+  var items=[],pendingName='';
+  lines.forEach(function(line){
+    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<60;});
+    var name=line.replace(/\d+\.\d+/g,' ').replace(/[\/|\t]+/g,' ')
+      .replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
+      .replace(/\s+/g,' ').trim();
+    if(nums.length===0){ if(name)pendingName=name; return; }
+    if(!name&&pendingName){name=pendingName;pendingName='';}
+    // 一行超过6个赔率：按每6个拆一场（两家），余3个按一家
+    var i=0;
+    while(i<nums.length){
+      var chunk=nums.slice(i,i+6);
+      if(chunk.length>=6){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:devig(chunk[3],chunk[4],chunk[5])});i+=6;}
+      else if(chunk.length>=3){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:null});i+=3;}
+      else break;
+      name=''; // 同行后续场次无对阵名
+    }
+  });
+  return items;
+}
+function renderPaste(){
+  var text=document.getElementById('pasteBox').value;
+  var out=document.getElementById('pasteOut');
+  if(!text.trim()){out.innerHTML='';lastPaste='';return;}
+  var items=parsePaste(text),rows=[],texts=[];
+  items.forEach(function(it){
+    var r=analyse(it.name,it.ps,it.b); if(!r)return;
+    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.ps?r.ps[1]:null)+'</td><td>'+fmt(r.b?r.b[1]:null)+'</td><td><b>'+r.cal.toFixed(1)+'%</b></td><td><span class="zone '+r.cls+'">'+r.zone+'</span></td><td>'+r.excl+'</td><td>'+r.advice+'</td></tr>');
+    texts.push(r.name+' 校准平局'+r.cal.toFixed(1)+'% '+r.zone+' S15排'+r.excl);
+  });
+  out.innerHTML=rows.length?
+    '<table><tr><th>对阵</th><th>Pinnacle平局去水</th><th>Bet365平局去水</th><th>校准平局</th><th>判定</th><th>S15排</th><th>建议</th></tr>'+rows.join('')+'</table>'
+    :'<span class="note">没识别到赔率：需要每场至少三个小数赔率（主/平/客）。</span>';
+  lastPaste=texts.join('\n');
+}
+function copyPaste(){
+  if(!lastPaste){alert('先粘贴识别');return;}
+  if(navigator.clipboard)navigator.clipboard.writeText(lastPaste).then(function(){alert('已复制');});
+  else prompt('复制结果',lastPaste);
+}
+document.getElementById('pasteBox').addEventListener('input',renderPaste);
+document.getElementById('pasteBox').addEventListener('paste',function(){setTimeout(renderPaste,50);});
 </script>
 </body>
 </html>
