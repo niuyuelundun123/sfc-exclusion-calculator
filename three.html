@@ -32,6 +32,7 @@
   <textarea id="pasteBox" placeholder="序 公司 主 平 客 主 平 客 更新 主 平 客 主 平 客 值&#10;1 B**365 1.91 3.60 3.80 2.20 3.60 3.10 43.09 26.33 30.58 0.93 0.97 0.95 0.95&#10;2 Pinnac** 1.91 3.75 3.75 2.25 3.59 3.29 43.28 27.12 29.60 0.95 0.96 1.01 0.97"></textarea>
   <div id="pasteOut" style="margin-top:12px;overflow-x:auto"></div>
   <button class="secondary" onclick="copyPaste()">复制识别结果</button>
+  <button class="secondary" onclick="clearAll()">清空</button>
   <label style="margin-top:14px"><b>粘贴图片识别</b>：直接把赔率表格截图粘贴到本页（或点下面按钮选图片），自动 OCR 识别并填充到上面的粘贴框</label>
   <input type="file" id="imgFile" accept="image/*" style="display:none">
   <button class="secondary" onclick="document.getElementById('imgFile').click()">选择图片识别</button>
@@ -161,11 +162,42 @@ function calcOne(){
    (r.notes.length?'<br>'+r.notes.join('；'):'')+'</div>';
 }
 var lastPaste='';
+
+function normalizeText(text){
+  var t=text.replace(/B\**365/gi,' BETBOOK ').replace(/Pinnac\w*\**/gi,' PINBOOK ');
+  t=t.replace(/,/g,'.');
+  // OCR 常把小数点拆开：1 . 91 / 1. 91 / 1 .91
+  t=t.replace(/(\d)\s*\.\s*(\d)/g,'$1.$2');
+  // OCR 字母误认：数字串里的 O->0, l/I->1
+  t=t.replace(/[0-9OoIl]+\.[0-9OoIl]+/g,function(m){return m.replace(/[Oo]/g,'0').replace(/[Il]/g,'1');});
+  // OCR 漏小数点：191->1.91, 360->3.60, 1100->11.00（仅独立三/四位数字且在赔率范围）
+  t=t.replace(/(^|[^0-9.])(1[0-9]{3}|[1-9][0-9]{2})(?![0-9.])/g,function(m,pre,num){
+    var v=parseInt(num,10);
+    var odds=num.length===4?v/100:v/100;
+    if(odds>1.01&&odds<20)return pre+odds.toFixed(2);
+    return m;
+  });
+  // 一行里两个公司粘在一起时按公司名拆行
+  t=t.replace(/\s+(BETBOOK|PINBOOK)/g,'\n$1');
+  return t;
+}
+function clearAll(){
+  document.getElementById('pasteBox').value='';
+  document.getElementById('pasteOut').innerHTML='';
+  document.getElementById('ocrStatus').textContent='';
+  var p=document.getElementById('ocrPreview');p.style.display='none';p.removeAttribute('src');
+  ['name','psh','psd','psa','bhh','bhd','bha','iph','ipd','ipa','ibh','ibd','iba'].forEach(function(id){
+    var el=document.getElementById(id);if(el)el.value='';
+  });
+  document.getElementById('oneOut').innerHTML='';
+  lastPaste='';
+}
 function parsePaste(text){
+  text=normalizeText(text);
   var lines=text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
   var items=[],pendingName='',pendingBook=null;
   function bookOf(line,nums){
-    var isB=/bet365|365/i.test(line), isPS=/pinnac|平博/i.test(line);
+    var isB=/bet365|betbook|365/i.test(line), isPS=/pinnac|pinbook|平博/i.test(line);
     var name=line.replace(/\d+\.\d+/g,' ').replace(/[\/|\t]+/g,' ')
       .replace(/Pinnac\w*\**/gi,' ').replace(/B\**365/gi,' ').replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
       .replace(/\s+/g,' ').replace(/^\d+\s*/,'').trim();
@@ -180,7 +212,7 @@ function parsePaste(text){
   lines.forEach(function(line){
     var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<20;}).slice(0,6);
     if(nums.length<3){
-      if(/公司|更新|序/.test(line))return; // 表头行忽略
+      if(/公司|更新|序/.test(line)||/^\d+$/.test(line))return; // 表头/序号行忽略
       var nm=line.replace(/[\/|\t]+/g,' ').replace(/\s+/g,' ').trim();
       if(nm){flush();pendingName=nm;}
       return;
@@ -238,7 +270,7 @@ function ocrImage(file){
   function run(){
     status.textContent='正在识别图片中的赔率…';
     Tesseract.recognize(file,'eng').then(function(res){
-      var text=(res.data.text||'').replace(/,/g,'.').replace(/[|]/g,' ');
+      var text=normalizeText((res.data.text||'').replace(/[|]/g,' '));
       var box=document.getElementById('pasteBox');
       box.value=text.trim();
       renderPaste();
