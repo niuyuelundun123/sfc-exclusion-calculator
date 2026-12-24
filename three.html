@@ -28,8 +28,8 @@
 <div class="sub">粘贴 Pinnacle + Bet365 初赔（主胜/平局/客胜），可加即时赔率（每行 12 个赔率：前 6 初盘、后 6 即时），自动给出<b>最有可能打出的方向</b>和<b>具体排除方向</b>，并按 10 年数据校准三方向概率。校准依据见页面下方说明与准确率参考。</div>
 
 <div class="card">
-  <label><b>直接粘贴识别</b>：整段粘贴赔率文字，粘贴后自动识别（一行一个公司：初赔主/平/客 + 即时主/平/客（即时可不填）；两行一场，对阵名可写在第一行前面或单独一行）</label>
-  <textarea id="pasteBox" placeholder="埃弗顿 vs 桑德兰 Pinnacle 2.10 3.40 3.60 1.95 3.50 4.00&#10;Bet365 2.05 3.30 3.50 1.90 3.40 3.90&#10;阿森纳-曼联 Pinnacle 1.40 4.80 7.50&#10;Bet365 1.38 4.60 7.00"></textarea>
+  <label><b>直接粘贴识别</b>：整段粘贴赔率文字，粘贴后自动识别（直接粘贴赔率页复制的表格（含表头也行）：每行取前 6 个赔率=初赔+即时，概率/凯利列自动忽略；公司名 B**365/Pinnac** 自动识别）</label>
+  <textarea id="pasteBox" placeholder="序 公司 主 平 客 主 平 客 更新 主 平 客 主 平 客 值&#10;1 B**365 1.91 3.60 3.80 2.20 3.60 3.10 43.09 26.33 30.58 0.93 0.97 0.95 0.95&#10;2 Pinnac** 1.91 3.75 3.75 2.25 3.59 3.29 43.28 27.12 29.60 0.95 0.96 1.01 0.97"></textarea>
   <div id="pasteOut" style="margin-top:12px;overflow-x:auto"></div>
   <button class="secondary" onclick="copyPaste()">复制识别结果</button>
 </div>
@@ -160,10 +160,10 @@ function parsePaste(text){
   var lines=text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
   var items=[],pendingName='',pendingBook=null;
   function bookOf(line,nums){
-    var isB=/bet365|365/i.test(line), isPS=/pinnacle|平博/i.test(line);
+    var isB=/bet365|365/i.test(line), isPS=/pinnac|平博/i.test(line);
     var name=line.replace(/\d+\.\d+/g,' ').replace(/[\/|\t]+/g,' ')
-      .replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
-      .replace(/\s+/g,' ').trim();
+      .replace(/Pinnac\w*\**/gi,' ').replace(/B\**365/gi,' ').replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
+      .replace(/\s+/g,' ').replace(/^\d+\s*/,'').trim();
     return{isB:isB,isPS:isPS,name:name,
       init:devig(nums[0],nums[1],nums[2]),
       inst:nums.length>=6?devig(nums[3],nums[4],nums[5]):null};
@@ -173,8 +173,9 @@ function parsePaste(text){
     items.push(pendingBook);pendingBook=null;
   }
   lines.forEach(function(line){
-    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<60;});
+    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<20;}).slice(0,6);
     if(nums.length<3){
+      if(/公司|更新|序/.test(line))return; // 表头行忽略
       var nm=line.replace(/[\/|\t]+/g,' ').replace(/\s+/g,' ').trim();
       if(nm){flush();pendingName=nm;}
       return;
