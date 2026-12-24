@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三方向识别计算器（主胜/平局/客胜）</title>
+<style>
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:16px;background:#f6f7f9;color:#1c1e21}
+  h1{font-size:20px;margin:4px 0 8px}
+  .sub{color:#555;font-size:13px;line-height:1.6;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #e2e4e8;border-radius:12px;padding:14px;margin-bottom:14px}
+  label{font-size:13px;color:#444;display:block;margin:8px 0 4px}
+  input,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd0d5;border-radius:8px;font-size:16px}
+  textarea{height:130px;font-size:14px}
+  .row{display:flex;gap:8px}.row>div{flex:1}
+  button{background:#1877f2;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-size:16px;width:100%;margin-top:12px;cursor:pointer}
+  button.secondary{background:#eef1f5;color:#1c1e21}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border-bottom:1px solid #eceef1;padding:7px 4px;text-align:left;vertical-align:top}
+  .tag{font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .win{background:#eaf6ec;color:#1d7a33}.draw{background:#fff4d6;color:#8a6100}.lose{background:#ffe1e1;color:#b00020}
+  .note{font-size:12.5px;color:#444;line-height:1.75}
+  .note b{color:#1c1e21}
+</style>
+</head>
+<body>
+<h1>三方向识别计算器</h1>
+<div class="sub">粘贴 Pinnacle + Bet365 初赔（主胜/平局/客胜），可加即时赔率（每行 12 个赔率：前 6 初盘、后 6 即时），自动给出<b>最有可能打出的方向</b>和<b>具体排除方向</b>，并按 10 年数据校准三方向概率。校准依据见页面下方说明与准确率参考。</div>
+
+<div class="card">
+  <label><b>直接粘贴识别</b>：整段粘贴赔率文字，粘贴后自动识别（一行一场：3 个=一家初盘，6 个=两家初盘，12 个=两家初盘+两家即时）</label>
+  <textarea id="pasteBox" placeholder="埃弗顿 vs 桑德兰 2.10 3.40 3.60 2.05 3.30 3.50&#10;阿森纳-曼联 1.40/4.80/7.50"></textarea>
+  <div id="pasteOut" style="margin-top:12px;overflow-x:auto"></div>
+  <button class="secondary" onclick="copyPaste()">复制识别结果</button>
+</div>
+
+<div class="card">
+  <label>手动输入：对阵（可不填）</label>
+  <input type="text" id="name" placeholder="例：埃弗顿 vs 桑德兰">
+  <label>Pinnacle 初赔 主/平/客</label>
+  <div class="row"><div><input type="number" step="0.01" id="psh" placeholder="主胜"></div><div><input type="number" step="0.01" id="psd" placeholder="平局"></div><div><input type="number" step="0.01" id="psa" placeholder="客胜"></div></div>
+  <label>Bet365 初赔 主/平/客</label>
+  <div class="row"><div><input type="number" step="0.01" id="bhh" placeholder="主胜"></div><div><input type="number" step="0.01" id="bhd" placeholder="平局"></div><div><input type="number" step="0.01" id="bha" placeholder="客胜"></div></div>
+  <label>即时赔率（可选）Pinnacle 主/平/客</label>
+  <div class="row"><div><input type="number" step="0.01" id="iph" placeholder="主胜"></div><div><input type="number" step="0.01" id="ipd" placeholder="平局"></div><div><input type="number" step="0.01" id="ipa" placeholder="客胜"></div></div>
+  <label>即时赔率（可选）Bet365 主/平/客</label>
+  <div class="row"><div><input type="number" step="0.01" id="ibh" placeholder="主胜"></div><div><input type="number" step="0.01" id="ibd" placeholder="平局"></div><div><input type="number" step="0.01" id="iba" placeholder="客胜"></div></div>
+  <button onclick="calcOne()">识别三方向</button>
+  <div id="oneOut" style="margin-top:12px"></div>
+</div>
+
+<div class="card note">
+<b>判断方法（10 年 30,756 场一级联赛实测，football-data.co.uk，初盘为 pre-closing 快照）</b><br>
+1. <b>去水</b>：两家赔率各自去水，Pinnacle 权重 0.7、Bet365 0.3 合成市场概率（Pinnacle 刻度最准，见下）。<br>
+2. <b>三方向分别校准</b>：热门被系统性低估（定价 55–65% 实际打出 62.1%，65–75% 实际 73.2%，≥85% 实际 91.6%），按档上调；平局呈 S 形偏差（均势场低估 1.0–1.6pp、强热门场高估 1.7–2.4pp、主热门均势场多低估约 2pp），按分箱曲线修正；弱队被系统性高估（定价 10–15% 实际只赢 10.1%），按比例下调。三项校准后归一化为 100%。<br>
+3. <b>最有可能方向</b> = 校准概率最高项。注意均势场最高项也只有约 40%，是「相对最可能」，不是保证打出。<br>
+4. <b>排除方向</b> = S15 规则：平局概率 ×1.10 后排最低项。10 年回测排除准确率 79.5%（样本外 2324–2526 为 81.0%），优于排去水最低项 79.5%/80.3% 与按平局档位排除 78.2%。校准最低项与 S15 不一致时以 S15 为准并标注。<br>
+5. <b>分歧修正</b>：Pinnacle 某方向概率比 Bet365 高 ≥1pp 时该方向实际打出率高于 Bet365 定价（平局 28.4% 对 11.6% 口径见说明、冷门 13.2%、热门 74.1%），工具对平局做 +0.8pp 修正并逐场标注分歧方向。
+</div>
+
+<div class="card note">
+<b>三个方向什么时候最不可能打出</b><br>
+• <b>平局最不可能</b>：两家平局去水都 &lt;15%（历史实际平局约 10%）、都 &lt;12% 约 8.5%、都 &lt;10% 约 6.9%；热门 ≥80% 时平局实际 8.9%。此时排平局最稳（校准 &lt;12% 档排平局准确率 91.1%）。<br>
+• <b>弱队胜（冷门）最不可能</b>：热门 ≥75% 时弱队实际打穿 5.1%，≥80% 时 3.8%；弱队定价 5–10% 实际只赢 6.3%。Pinnacle 弱队概率比 Bet365 低 ≥1pp 时实际打穿仅 7.7%。希腊超、葡超冷门最难打穿，英超、法甲相对最接近定价。<br>
+• <b>热门胜最不可能（相对）</b>：均势场热门 35–45% 时实际打出约 40.7%，与定价基本一致、无低估红利；主热门 45–55% 略被高估（定价 49.6% 实际 49.0%）。反之客热门 55–65% 被低估最甚（定价 59.6% 实际 65.1%），顺打出最稳。<br>
+• <b>平局最可能</b>：两家平局去水都 ≥25% 实际平局 29.8%；主热门均势场（热门 45–55%）实际平局比定价高约 2pp；大小球低（大 2.5 隐含 &lt;40%）时平局实际 32.3%。
+</div>
+
+<div class="card note">
+<b>即时赔率怎么用</b><br>
+填了即时赔率后工具用即时口径重判，并显示三方向变赔幅度。10 年数据：收盘整体只比初盘准约 0.15pp，但变赔 ≥7pp 的场（约 4%）收盘排除 82.0% 对初盘 79.4%（+2.6pp），变赔 4–7pp 高 0.4pp，变赔 &lt;2pp 初盘不输收盘。所以：变赔 &lt;4pp 以初盘判断为准即可；4–7pp 以即时为准；≥7pp 初盘判断作废、按即时重看（通常有伤停/首发/战意信息）。弱队概率被压低（上升）是真信息：升 ≥3pp 的场实际打穿 16.2%。<br><br>
+<b>哪家机构最准（开赔，三方向综合）</b><br>
+Max（市场最高价合成）≈ Pinnacle &gt; Betfair &gt; 1xBet &gt; Avg（市场平均）&gt; William Hill &gt; Bet365 ≈ Bet&amp;Win ≈ Interwetten &gt; Betfair 交易所初盘（流动性差）。<br>
+平局定价：Pinnacle 最准，零售商档位化报价（Bet365 平局价只有 75 个取值、3.50 占 9.71%），0.10 档位差约等于 0.8pp 概率跳变，不要过度解读。冷门定价：Max/Pinnacle 最准，Bet365/Bet&amp;Win 把弱队概率高估最多。顺打出定价：Max/Pinnacle 最准，强热门场零售商压价最狠。用法：以 Pinnacle 刻度为准，Bet365 只作分歧确认；两家分歧 ≥1pp 时信 Pinnacle 方向。
+</div>
+
+<div class="card note">
+<b>准确率参考（历史回测，非承诺）</b><br>
+• 排除（S15）：10 年 79.5%，样本外 81.0%；长期预期约 79–83%（每 14 场排对约 11–12 场）。<br>
+• 平局分档：校准 &lt;12% 实际平局 8.9%，12–18% 实际 15.1%，18–24% 实际 20.9%，24–28% 实际 26.0%，≥28% 实际 30.3%（样本内）；样本外分档排序单调成立，绝对值偏低约 1.2pp。<br>
+• 最有可能方向：热门定价 55–65% 实际打出 62.1%，65–75% 实际 73.2%，75–85% 实际 82.7%；均势场最高项实际打出约 40–50%。<br>
+• 样本不含英冠与杯赛，套用到胜负彩英冠/杯赛场次要打折；初盘口径，临场赔率会修正部分偏差。
+</div>
+
+<script>
+var CAL=[[8.32,7.76],[11.08,7.71],[13.64,12.04],[16.63,14.90],[19.04,18.16],[21.08,19.38],[23.64,23.38],[26.58,27.95],[29.28,30.87],[32.10,32.66]];
+var FAVADJ=[[35,0.5],[45,0],[55,2.5],[65,3.7],[75,3.5],[85,4.2],[100,4.2]];
+var DOGF=[[0,0.63],[5,0.81],[10,0.80],[15,0.93],[20,0.91],[25,0.93],[30,0.95],[40,0.97]];
+function devig(h,d,a){h=+h;d=+d;a=+a;if(!(h>1&&d>1&&a>1))return null;var ih=1/h,id=1/d,ia=1/a,s=ih+id+ia;return[ih/s*100,id/s*100,ia/s*100];}
+function interp(tab,x){
+  if(x<=tab[0][0])return tab[0][1];
+  for(var i=1;i<tab.length;i++){if(x<=tab[i][0]){var x0=tab[i-1][0],y0=tab[i-1][1],x1=tab[i][0],y1=tab[i][1];return y0+(y1-y0)*(x-x0)/(x1-x0);}}
+  return tab[tab.length-1][1];
+}
+function analyse(name,ps,b,ips,ib){
+  var open=(ps||b)?analyseCore(name,ps,b):null;
+  if(ips||ib){
+    var inst=analyseCore(name,ips,ib);
+    if(open&&inst){
+      var mv=[0,1,2].map(function(i){return inst.base[i]-open.base[i];});
+      var maxMv=Math.max.apply(null,mv.map(Math.abs));
+      inst.movement=mv;inst.maxMv=maxMv;inst.openBest=open.best;inst.openExcl=open.excl;
+      if(maxMv>=7)inst.notes.unshift('大变赔'+maxMv.toFixed(1)+'pp，初盘判断作废，以即时为准');
+      else if(maxMv>=4)inst.notes.unshift('变赔显著'+maxMv.toFixed(1)+'pp，以即时为准');
+      else inst.notes.unshift('变赔'+maxMv.toFixed(1)+'pp，未达显著，初盘判断可维持');
+      if(inst.best!==open.best)inst.notes.push('最可能方向由'+inst.labels[open.best]+'变为'+inst.labels[inst.best]);
+      if(inst.excl!==open.excl)inst.notes.push('排除方向由排'+inst.labels[open.excl]+'变为排'+inst.labels[inst.excl]);
+    }
+    return inst;
+  }
+  return open;
+}
+function analyseCore(name,ps,b){
+  if(!ps&&!b)return null;
+  var base=ps&&b?[ps[0]*0.7+b[0]*0.3,ps[1]*0.7+b[1]*0.3,ps[2]*0.7+b[2]*0.3]:(ps||b);
+  var labels=['主胜','平局','客胜'];
+  var favIdx=base[0]>=base[2]?0:2, dogIdx=2-favIdx;
+  var cal=[0,0,0];
+  cal[favIdx]=base[favIdx]+interp(FAVADJ,base[favIdx]);
+  cal[dogIdx]=base[dogIdx]*interp(DOGF,base[dogIdx]);
+  cal[1]=interp(CAL,base[1]);
+  var notes=[];
+  if(favIdx===0&&base[0]>=35&&base[0]<55){cal[1]+=0.7;notes.push('主热门均势场，平局历史多低估约2pp');}
+  if(favIdx===2&&base[2]>=45&&base[2]<65){cal[1]-=0.7;notes.push('客热门场平局偏差接近零/略高估');}
+  if(ps&&b){
+    if(ps[1]-b[1]>=1){cal[1]+=0.8;notes.push('Pinnacle平局价高于Bet365，平局实际更高');}
+    if(b[1]-ps[1]>=1){cal[1]-=0.3;notes.push('Pinnacle平局价低于Bet365，平局更难出');}
+    if(ps[dogIdx]-b[dogIdx]>=1)notes.push('Pinnacle弱队概率高于Bet365，冷门被低估（历史实际13.2%）');
+    if(b[dogIdx]-ps[dogIdx]>=1)notes.push('Pinnacle弱队概率低于Bet365，冷门虚高（历史实际7.7%）');
+    if(ps[favIdx]-b[favIdx]>=1)notes.push('Pinnacle热门概率高于Bet365，顺打出更稳（历史实际74.1%）');
+    if(ps[1]<15&&b[1]<15)notes.push('两家平局去水都<15%：历史实际平局约10%');
+    if(ps[1]>=25&&b[1]>=25)notes.push('两家平局去水都≥25%：历史实际平局约29.8%');
+  }
+  var sum=cal[0]+cal[1]+cal[2]; cal=cal.map(function(x){return x/sum*100;});
+  var best=cal.indexOf(Math.max.apply(null,cal));
+  var adj=[base[0],base[1]*1.10,base[2]];
+  var excl=adj.indexOf(Math.min.apply(null,adj));
+  var calLow=cal.indexOf(Math.min.apply(null,cal));
+  if(calLow!==excl)notes.push('校准最低项为'+labels[calLow]+'，与S15排除不一致，以S15为准');
+  var zone=cal[1]<12?'平局难出':cal[1]<18?'平局偏低':cal[1]<24?'平局灰区':cal[1]<28?'平局活跃':'平局高发';
+  return{name:name||'—',ps:ps,b:b,base:base,cal:cal,best:best,excl:excl,labels:labels,zone:zone,notes:notes};
+}
+function fmt(x){return x==null?'—':x.toFixed(1)+'%';}
+function tagFor(i){return i===1?'draw':'win';}
+function calcOne(){
+  var ps=devig(document.getElementById('psh').value,document.getElementById('psd').value,document.getElementById('psa').value);
+  var b=devig(document.getElementById('bhh').value,document.getElementById('bhd').value,document.getElementById('bha').value);
+  var ips=devig(document.getElementById('iph').value,document.getElementById('ipd').value,document.getElementById('ipa').value);
+  var ib=devig(document.getElementById('ibh').value,document.getElementById('ibd').value,document.getElementById('iba').value);
+  var r=analyse(document.getElementById('name').value,ps,b,ips,ib),out=document.getElementById('oneOut');
+  if(!r){out.innerHTML='<span class="note">请至少填一家完整的三项赔率（初盘或即时）。</span>';return;}
+  out.innerHTML='<div class="note" style="font-size:15px"><b>'+r.name+'</b><br>'+
+   '校准概率 主胜 '+fmt(r.cal[0])+' / 平局 '+fmt(r.cal[1])+' / 客胜 '+fmt(r.cal[2])+'（'+r.zone+'）<br>'+
+   '最有可能打出：<span class="tag '+tagFor(r.best)+'">'+r.labels[r.best]+' '+fmt(r.cal[r.best])+'</span> '+
+   '排除方向：<span class="tag lose">排'+r.labels[r.excl]+'</span>（校准 '+fmt(r.cal[r.excl])+'）'+
+   (r.notes.length?'<br>'+r.notes.join('；'):'')+'</div>';
+}
+var lastPaste='';
+function parsePaste(text){
+  var lines=text.split(/\n+/).map(function(l){return l.trim();}).filter(Boolean);
+  var items=[],pendingName='';
+  lines.forEach(function(line){
+    var nums=(line.match(/\d+\.\d+/g)||[]).map(Number).filter(function(x){return x>1&&x<60;});
+    var name=line.replace(/\d+\.\d+/g,' ').replace(/[\/|\t]+/g,' ')
+      .replace(/Pinnacle|Bet365|平博|365|初赔|即时|赔率|主胜|平局|客胜|胜|平|负/gi,' ')
+      .replace(/\s+/g,' ').trim();
+    if(nums.length===0){if(name)pendingName=name;return;}
+    if(!name&&pendingName){name=pendingName;pendingName='';}
+    var i=0;
+    while(i<nums.length){
+      var chunk=nums.slice(i,i+12);
+      if(chunk.length>=12){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:devig(chunk[3],chunk[4],chunk[5]),ips:devig(chunk[6],chunk[7],chunk[8]),ib:devig(chunk[9],chunk[10],chunk[11])});i+=12;}
+      else if(chunk.length>=6){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:devig(chunk[3],chunk[4],chunk[5])});i+=6;}
+      else if(chunk.length>=3){items.push({name:name,ps:devig(chunk[0],chunk[1],chunk[2]),b:null});i+=3;}
+      else break;
+      name='';
+    }
+  });
+  return items;
+}
+function renderPaste(){
+  var text=document.getElementById('pasteBox').value,out=document.getElementById('pasteOut');
+  if(!text.trim()){out.innerHTML='';lastPaste='';return;}
+  var rows=[],texts=[];
+  parsePaste(text).forEach(function(it){
+    var r=analyse(it.name,it.ps,it.b,it.ips,it.ib);if(!r)return;
+    rows.push('<tr><td>'+r.name+'</td><td>'+fmt(r.cal[0])+'</td><td>'+fmt(r.cal[1])+'</td><td>'+fmt(r.cal[2])+'</td>'+
+      '<td><span class="tag '+tagFor(r.best)+'">'+r.labels[r.best]+'</span></td>'+
+      '<td><span class="tag lose">排'+r.labels[r.excl]+'</span></td><td>'+r.zone+(r.notes.length?'<br><span class="note">'+r.notes.join('；')+'</span>':'')+'</td></tr>');
+    texts.push(r.name+' 主'+fmt(r.cal[0])+' 平'+fmt(r.cal[1])+' 客'+fmt(r.cal[2])+' 最可能:'+r.labels[r.best]+' 排除:'+r.labels[r.excl]);
+  });
+  out.innerHTML=rows.length?
+    '<table><tr><th>对阵</th><th>主胜校准</th><th>平局校准</th><th>客胜校准</th><th>最有可能</th><th>排除方向</th><th>平局档/备注</th></tr>'+rows.join('')+'</table>'
+    :'<span class="note">没识别到赔率：每场至少三个小数赔率（主/平/客）。</span>';
+  lastPaste=texts.join('\n');
+}
+function copyPaste(){
+  if(!lastPaste){alert('先粘贴识别');return;}
+  if(navigator.clipboard)navigator.clipboard.writeText(lastPaste).then(function(){alert('已复制');});
+  else prompt('复制结果',lastPaste);
+}
+document.getElementById('pasteBox').addEventListener('input',renderPaste);
+document.getElementById('pasteBox').addEventListener('paste',function(){setTimeout(renderPaste,50);});
+</script>
+</body>
+</html>
